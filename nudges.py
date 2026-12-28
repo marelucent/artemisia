@@ -8,7 +8,7 @@ nudge time, and if so sends one short notification through Home Assistant.
   bleeding  ~11:00, 15:00, 19:30   "How's the ache?"
   run-up    ~12:30, 20:00          (about 10 days before the predicted start,
                                     or late)  "Any heat or cravings today?"
-  otherwise ~20:00 every other day "How's your energy?"
+  otherwise ~20:00 every other day "Where did your attention go today?"
 
 It stays quiet if you've logged anything in the last 3 hours, outside
 09:00-21:30, while paused ("not today") or switched off at /nudges. If three
@@ -57,7 +57,7 @@ WORDS = {
               "Anything shifting in the body?"],
     "runup": ["Any heat or cravings today?", "Sensing the turn?",
               "How's the body feeling today?"],
-    "quiet": ["How's your energy?", "A moment for the moon?"],
+    "quiet": ["Where did your attention go today?", "A moment for the moon?"],
 }
 
 
@@ -108,6 +108,17 @@ def log_times(conn, since):
         try:
             out += [datetime.fromisoformat(r[0]) for r in conn.execute(sql, (since.isoformat(),))]
         except sqlite3.OperationalError:
+            pass
+    # another log that also counts as "logged recently", e.g. a check-in kept
+    # elsewhere: nudges_also.json = {"sqlite": path, "sql": "SELECT saved_at ... >= ?"}
+    also = load(os.path.join(BASE, "nudges_also.json"), None)
+    if also:
+        try:
+            other = sqlite3.connect("file:%s?mode=ro" % also["sqlite"], uri=True)
+            out += [datetime.fromisoformat(str(r[0])[:19])
+                    for r in other.execute(also["sql"], (since.isoformat(),))]
+            other.close()
+        except (sqlite3.Error, KeyError, ValueError, TypeError):
             pass
     return out
 

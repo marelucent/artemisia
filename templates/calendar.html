@@ -208,17 +208,35 @@ own averages — a compass, not a contraceptive.</p>
     <h3>A moment</h3>
     <div class="grp"><div class="t">When</div>
       <input type="datetime-local" id="m-at"></div>
+    <details class="grp" data-g="attention bright" data-auto="{{ '1' if mmode == 'quiet' else '' }}"><summary class="t">Bright days</summary>
+      <div class="t" style="margin-top:.4rem">Where did my attention go?</div>
+      <div class="chips" id="m-attention" data-grp="attention">
+        {% for v in chips.attention %}<span class="chip" data-v="{{ v }}">{{ v }}</span>{% endfor %}<span class="chip add">＋ your own</span>
+      </div>
+      <div class="t" style="margin-top:.4rem">How it felt</div>
+      <div class="chips" id="m-bright" data-grp="bright">
+        {% for v in chips.bright %}<span class="chip" data-v="{{ v }}">{{ v }}</span>{% endfor %}<span class="chip add">＋ your own</span>
+      </div>
+    </details>
     <div class="grp"><div class="t">Mood</div>
       <div class="chips" id="m-mood" data-grp="mood">
-        {% for v in chips.mood %}<span class="chip" data-v="{{ v }}">{{ v }}</span>{% endfor %}<span class="chip add">＋ your own</span>
+        {% for v in mchips.mood %}<span class="chip" data-v="{{ v }}">{{ v }}</span>{% endfor %}<span class="chip add">＋ your own</span>
       </div></div>
     <div class="grp"><div class="t">Mood, 1 low · 5 good</div>
       <div class="chips" id="m-mood_score">
         {% for n in range(1, 6) %}<span class="chip" data-v="{{ n }}">{{ n }}</span>{% endfor %}
       </div></div>
+    <div class="grp"><div class="t">Energy, 1 flat · 5 full</div>
+      <div class="chips" id="m-energy_score">
+        {% for n in range(1, 6) %}<span class="chip" data-v="{{ n }}">{{ n }}</span>{% endfor %}
+      </div></div>
+    <div class="grp"><div class="t">Stress, 1 calm · 5 high</div>
+      <div class="chips" id="m-stress_score">
+        {% for n in range(1, 6) %}<span class="chip" data-v="{{ n }}">{{ n }}</span>{% endfor %}
+      </div></div>
     <div class="grp"><div class="t">Body</div>
       <div class="chips" id="m-symptom" data-grp="symptom">
-        {% for v in chips.symptom %}<span class="chip" data-v="{{ v }}">{{ v }}</span>{% endfor %}<span class="chip add">＋ your own</span>
+        {% for v in mchips.symptom %}<span class="chip" data-v="{{ v }}">{{ v }}</span>{% endfor %}<span class="chip add">＋ your own</span>
       </div></div>
     <div class="grp"><div class="t">Digestion</div>
       <div class="chips" id="m-digestion" data-grp="digestion">
@@ -277,7 +295,7 @@ own averages — a compass, not a contraceptive.</p>
 
 <script>
 let curDate = null;
-const single = new Set(['flow','energy','discharge','mood_score','pain_strength']);
+const single = new Set(['flow','energy','discharge','mood_score','pain_strength','energy_score','stress_score']);
 let dirty = false;
 
 document.querySelectorAll('.chips').forEach(g => {
@@ -381,7 +399,8 @@ async function addOwn(box) {
 // ---- moments
 const MGROUPS = ['mood', 'mood_score', 'symptom', 'pain_where', 'pain_kind',
                  'pain_strength', 'painkiller', 'craving', 'digestion',
-                 'bleed_colour', 'bleed_texture', 'clots', 'bleed_where'];
+                 'bleed_colour', 'bleed_texture', 'clots', 'bleed_where',
+                 'energy_score', 'stress_score', 'attention', 'bright'];
 let curMoment = null, curMomentDay = null, tearCount = 0;
 const pad = n => String(n).padStart(2, '0');
 function localNow() {
@@ -419,7 +438,7 @@ function openMoment(m, dayIso) {
   document.getElementById('m-note').value = m ? m.note : '';
   document.getElementById('m-del').style.display = m ? '' : 'none';
   document.querySelectorAll('#mpanel details').forEach(d =>
-    d.open = d.dataset.g.split(' ').some(g => !!by[g]));
+    d.open = d.dataset.g.split(' ').some(g => !!by[g]) || (!m && d.dataset.auto === '1'));
   document.getElementById('mveil').classList.add('open');
 }
 function closeMoment() { document.getElementById('mveil').classList.remove('open'); }
@@ -462,6 +481,10 @@ function describe(m) {
   const by = byType(m.items), parts = [];
   if (by.mood) parts.push(by.mood.join(', '));
   if (by.mood_score) parts.push('mood ' + by.mood_score[0] + '/5');
+  if (by.energy_score) parts.push('energy ' + by.energy_score[0] + '/5');
+  if (by.stress_score) parts.push('stress ' + by.stress_score[0] + '/5');
+  if (by.attention) parts.push(by.attention.join(', '));
+  if (by.bright) parts.push(by.bright.join(', '));
   if (by.symptom) parts.push(by.symptom.join(', '));
   if (by.pain_where || by.pain_kind) {
     parts.push([(by.pain_kind || []).join('/'), (by.pain_where || []).join(', ')]

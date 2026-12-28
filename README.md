@@ -21,12 +21,19 @@ about owning it are hers. If you'd rather grow your own than run this one, see
 - **Moments** — a day is long, and bodies and moods shift within it. Tap
   **＋ moment** to log what's happening *now* (or earlier: the time is
   editable): mood, a 1–5 mood score, body symptoms, digestion, where it
-  hurts, what kind of pain and how strong, tears, painkillers (common UK
+  hurts, what kind of pain and how strong, 1–5 scales for energy and
+  stress, tears, painkillers (common UK
   doses), cravings, and the bleeding itself: colour, texture, clots, and
   where it went ("mostly in the toilet" is a real answer: flow isn't always
   measurable in pads). Each moment keeps its own time, and every day shows
   its moments as a small timeline. A moment also ticks the matching chip on
-  its day, so insights and the almanac keep counting everything.
+  its day, so insights and the almanac keep counting everything (low energy
+  counts as fatigue, high stress as stressed, tears as tearful, a cramp as
+  cramps).
+- **Bright days** — good days are the hardest to log, because attention
+  is turned outward. So outside the bleed and the run-up the moment opens
+  with a different question: *where did my attention go?* (got lost in my
+  work, made something, laughed…) and how it felt, in your own words.
 - **Your own words** — every chip group ends with **＋ your own**. The
   words you keep reaching for in the notes box ("phantom drip", "womb
   sense", "bristling") become chips you can tap next time. Retire one
@@ -44,7 +51,12 @@ about owning it are hers. If you'd rather grow your own than run this one, see
   `cycle_attributes.json`). Additive and idempotent; nothing in your history
   is lost — even data types the app doesn't edit are preserved and displayed.
 - **Backup & export** — download everything as CSV (the day sheets and the moments,
-  separately) or the SQLite file itself.
+  separately) or the SQLite file itself. The columns are a promise: the day
+  sheet is `date, type, value` (one row per chip; dates as `YYYY-MM-DD`), and
+  the moments sheet is `time, date, type, value, note` (one row per thing
+  tapped; `time` as `YYYY-MM-DD HH:MM`; scales and the tears count are rows
+  whose value is a number). New types may appear; these columns will not
+  change.
 - **Installable phone app (PWA)** — with HTTPS, installs on Android/iOS with
   its own icon, standalone window, and a long-press "Log today" shortcut.
 
@@ -194,6 +206,15 @@ day ("not today") or switch them off at `/nudges`.
 4. Run it every 15 minutes, e.g. with cron:
    `*/15 9-21 * * * cd /path/to/artemisia && ARTEMISIA_URL=https://your-artemisia-address python3 nudges.py`
    (`ARTEMISIA_URL` is where tapping the nudge takes you.)
+5. Optional: if you also log somewhere else (a morning check-in, say), let
+   that count as "logged recently" too. Beside `artemisia.db`, create
+   `nudges_also.json` naming a SQLite file and a query that returns
+   timestamps since a given time:
+   ```json
+   {"sqlite": "/path/to/other.db",
+    "sql": "SELECT saved_at FROM checkins WHERE saved_at >= ?"}
+   ```
+   It is opened read-only.
 
 ## Letting Claude read it (optional)
 

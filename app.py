@@ -59,14 +59,25 @@ BLEED_TEXTURE = ["watery", "thin", "thick", "stringy"]
 CLOTS = ["small clots", "clots bigger than a 10p"]
 BLEED_WHERE = ["mostly in the toilet", "gush on standing",
                "gush when bearing down", "leaked through", "flooding"]
+# bright days: ask where the attention went, not how it feels
+ATTENTION = ["got lost in my work", "made something", "reached for someone",
+             "laughed", "moved for the joy of it", "noticed something beautiful",
+             "ideas coming fast", "wanted things"]
+BRIGHT = []   # how it felt: your own words (add them with "+ your own")
 CHIP_GROUPS = {"mood": MOODS, "symptom": SYMPTOMS, "pain_where": PAIN_WHERE,
                "pain_kind": PAIN_KINDS, "painkiller": PAINKILLERS,
                "craving": CRAVINGS, "digestion": DIGESTION,
                "bleed_colour": BLEED_COLOUR, "bleed_texture": BLEED_TEXTURE,
-               "clots": CLOTS, "bleed_where": BLEED_WHERE}
+               "clots": CLOTS, "bleed_where": BLEED_WHERE,
+               "attention": ATTENTION, "bright": BRIGHT}
 MOMENT_TO_DAY = {"mood": "mood", "symptom": "symptom", "craving": "craving",
                  "digestion": "digestion"}
-SCALE_TYPES = ("mood_score", "pain_strength")   # 1-5
+SCALE_TYPES = ("mood_score", "pain_strength", "energy_score", "stress_score")   # 1-5
+# chips with a better home in a moment (a scale, the pain group, the tears
+# counter): left out of the moment panel, kept on the day form, and still
+# ticked on the day by _derived() so the calendar reads as before
+MOMENT_HIDE = {"mood": {"tired", "tearful", "stressed"},
+               "symptom": {"fatigue", "cramps", "backache"}}
 
 # stats guard-rails: cycle lengths outside this range are shown but not
 # used for averages/predictions
@@ -396,6 +407,7 @@ def calendar_view(year, month):
                            prev=(prev_m.year, prev_m.month),
                            next=(next_m.year, next_m.month),
                            flows=FLOWS, symptoms=chips["symptom"], moods=chips["mood"], chips=chips,
+                           mchips=moment_chips(chips), mmode=moment_mode(db()),
                            energies=ENERGIES, discharges=DISCHARGES,
                            today=date.today().isoformat())
 
@@ -567,6 +579,28 @@ def chip_lists(conn):
     return out
 
 
+def moment_chips(chips):
+    """The moment panel's lists: chips with a better home are left out."""
+    return {g: [v for v in vs if v not in MOMENT_HIDE.get(g, ())]
+            for g, vs in chips.items()}
+
+
+def moment_mode(conn):
+    """'bleed', 'runup' or 'quiet' (the same test the nudges use)."""
+    today = date.today()
+    flows = tuple(PERIOD_FLOWS)
+    if conn.execute("SELECT 1 FROM entries WHERE type='flow' AND value IN (%s)"
+                    " AND date IN (?, ?)" % ",".join("?" * len(flows)),
+                    (*flows, today.isoformat(),
+                     (today - timedelta(days=1)).isoformat())).fetchone():
+        return "bleed"
+    pred = predictions(conn)
+    if pred and pred["next_start"]:
+        if -21 <= (pred["next_start"] - today).days <= 10:
+            return "runup"
+    return "quiet"
+
+
 @app.route("/api/chips", methods=["POST"])
 def add_chip():
     data = request.get_json(force=True)
@@ -617,8 +651,25 @@ def _clean_items(raw):
     return sorted(items)
 
 
-def _tick_day(conn, iso, items, stamp):
+def _derived(items):
+    """Day chips implied by a moment's scales, pain and tears."""
+    out = []
     for t, v in items:
+        if t == "energy_score" and v in ("1", "2"):
+            out.append(("symptom", "fatigue"))
+        elif t == "stress_score" and v in ("4", "5"):
+            out.append(("mood", "stressed"))
+        elif t == "tears":
+            out.append(("mood", "tearful"))
+        elif t == "pain_kind" and v == "cramp":
+            out.append(("symptom", "cramps"))
+        elif t == "pain_where" and v == "lower back":
+            out.append(("symptom", "backache"))
+    return out
+
+
+def _tick_day(conn, iso, items, stamp):
+    for t, v in list(items) + _derived(items):
         day_t = MOMENT_TO_DAY.get(t)
         if not day_t:
             continue

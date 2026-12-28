@@ -115,11 +115,16 @@ def _moments_since(conn, since):
     return out
 
 
-MOMENTS_KEY = ("Each moment is what was logged at that time of day. mood_score and "
-               "pain_strength are 1-5 (mood 1 low, 5 good); tears is a count of "
-               "crying spells; the other fields are chips (mood, symptom, pain_where, "
-               "pain_kind, painkiller, craving, digestion, and bleeding detail: "
-               "bleed_colour, bleed_texture, clots, bleed_where).")
+MOMENTS_KEY = ("Each moment is what was logged at that time of day. mood_score, "
+               "energy_score, stress_score and pain_strength are 1-5 (mood 1 low, 5 "
+               "good; energy 1 flat, 5 full; stress 1 calm, 5 high); tears is a count "
+               "of crying spells; the other fields are chips (mood, symptom, "
+               "pain_where, pain_kind, painkiller, craving, digestion, bleeding "
+               "detail: bleed_colour, bleed_texture, clots, bleed_where, and for "
+               "bright days: attention = where the attention went, bright = how it "
+               "felt). In a day's chips, fatigue, stressed, tearful, cramps and "
+               "backache may have been set by a moment's low energy, high stress, "
+               "tears, cramp pain or lower-back pain.")
 
 
 def t_moments(days=7):
