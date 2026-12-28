@@ -925,6 +925,120 @@ def insights():
                            chart_mood=svg_freq_bars(mood, "bar alt"))
 
 
+# ----------------------------------------------------------- appointment
+# One printable page from your own records, to take to an appointment.
+# It counts and describes; it does not diagnose.
+PAIN_SYMPTOMS = ("cramps", "headache", "backache", "ovulation pain")
+HEAVY_FLOWS = ("heavy", "very heavy")
+FLOOD_WORDS = ("flooding", "leaked through", "gush on standing",
+               "gush when bearing down")
+BANDS = (("bleed", "bleeding days"),
+         ("before", "the 10 days before a bleed"),
+         ("rest", "the rest of the cycle"))
+
+
+@app.route("/appointment")
+def appointment():
+    conn = db()
+    try:
+        n = max(1, min(12, int(request.args.get("cycles", 3))))
+    except ValueError:
+        n = 3
+    cd = cycle_data(conn)
+    starts = cd["starts"]
+    today = date.today()
+    if not starts:
+        return render_template("appointment.html", empty=True, n=n)
+    pred = predictions(conn)
+    first = starts[-(n + 1)] if len(starts) > n else starts[0]
+    a, b = first.isoformat(), today.isoformat()
+    span_days = (today - first).days + 1
+
+    def band(d):
+        i = None
+        for k, s in enumerate(starts):
+            if s <= d:
+                i = k
+        if i is None:
+            return "rest"
+        if (d - starts[i]).days < cd["run_len"][starts[i]]:
+            return "bleed"
+        nxt = starts[i + 1] if i + 1 < len(starts) else (pred["next_start"] if pred else None)
+        if nxt and 0 < (nxt - d).days <= 10:
+            return "before"
+        return "rest"
+
+    entries = conn.execute("SELECT date, type, value FROM entries WHERE date BETWEEN ? AND ?",
+                           (a, b)).fetchall()
+    items = conn.execute(
+        "SELECT m.date, m.at, i.type, i.value FROM moments m JOIN moment_items i "
+        "ON i.moment_id = m.id WHERE m.date BETWEEN ? AND ?", (a, b)).fetchall()
+
+    logged = {r["date"] for r in entries} | {r["date"] for r in items}
+
+    # --- cycles and bleeding
+    heavy = {r["date"] for r in entries if r["type"] == "flow" and r["value"] in HEAVY_FLOWS}
+    flood = {r["date"] for r in items if r["type"] == "bleed_where" and r["value"] in FLOOD_WORDS}
+    clots = {r["date"] for r in items if r["type"] == "clots"}
+    rows = []
+    shown = [s for s in starts if s >= first]
+    for k, s in enumerate(shown):
+        e = shown[k + 1] if k + 1 < len(shown) else today + timedelta(days=1)
+        inside = lambda ds: sum(1 for x in ds if s.isoformat() <= x < e.isoformat())
+        rows.append({"start": s.strftime("%d %b %Y"),
+                     "length": (e - s).days if k + 1 < len(shown) else None,
+                     "bleed": cd["run_len"][s], "heavy": inside(heavy),
+                     "flood": inside(flood), "clots": inside(clots)})
+    lengths = [c[1] for c in cd["cycles"]][-12:]
+
+    # --- pain
+    pain_days = ({r["date"] for r in entries
+                  if r["type"] == "symptom" and r["value"] in PAIN_SYMPTOMS}
+                 | {r["date"] for r in items
+                    if r["type"] in ("pain_where", "pain_kind", "pain_strength")})
+    pain_band = Counter(band(date.fromisoformat(x)) for x in pain_days)
+    where = Counter(r["value"] for r in items if r["type"] == "pain_where")
+    kind = Counter(r["value"] for r in items if r["type"] == "pain_kind")
+    strengths = [int(r["value"]) for r in items if r["type"] == "pain_strength"]
+    killers = Counter(r["value"] for r in items if r["type"] == "painkiller")
+    killer_days = {r["date"] for r in items if r["type"] == "painkiller"}
+
+    # --- mood, energy, stress, tears by part of the cycle
+    def by_band(t):
+        out = defaultdict(list)
+        for r in items:
+            if r["type"] == t:
+                out[band(date.fromisoformat(r["date"]))].append(int(r["value"]))
+        return out
+    mood, energy, stress, tears = (by_band(t) for t in
+                                   ("mood_score", "energy_score", "stress_score", "tears"))
+    mean = lambda v: round(statistics.mean(v), 1) if v else None
+    feel = [{"label": label,
+             "mood": mean(mood[k]), "mood_n": len(mood[k]),
+             "low": sum(1 for x in mood[k] if x <= 2),
+             "energy": mean(energy[k]), "stress": mean(stress[k]),
+             "tears": sum(tears[k])} for k, label in BANDS]
+
+    def top(t):
+        c = Counter()
+        for d, v in {(r["date"], r["value"]) for r in entries if r["type"] == t}:
+            c[v] += 1
+        return c.most_common(6)
+
+    return render_template(
+        "appointment.html", empty=False, n=n,
+        since=first.strftime("%d %B %Y"), until=today.strftime("%d %B %Y"),
+        span_days=span_days, logged_days=len(logged),
+        rows=rows, lengths=lengths,
+        pain_days=len(pain_days), pain_band=[(label, pain_band[k]) for k, label in BANDS],
+        where=where.most_common(5), kind=kind.most_common(5),
+        strongest=max(strengths) if strengths else None, strength_n=len(strengths),
+        killers=killers.most_common(6), killer_days=len(killer_days),
+        feel=feel, any_mood=any(f["mood_n"] for f in feel),
+        any_energy=any(f["energy"] for f in feel), any_stress=any(f["stress"] for f in feel),
+        top_moods=top("mood"), top_symptoms=top("symptom"))
+
+
 # ---------------------------------------------------------------- almanac
 import math
 

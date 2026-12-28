@@ -57,6 +57,11 @@ about owning it are hers. If you'd rather grow your own than run this one, see
   tapped; `time` as `YYYY-MM-DD HH:MM`; scales and the tears count are rows
   whose value is a number). New types may appear; these columns will not
   change.
+- **A page for an appointment** — one printable sheet made from your own
+  records (from *insights*): cycle lengths, each bleed, pain and painkillers,
+  and mood by part of the cycle, with room for what you want to ask and your
+  own words. It says how many days were logged, so a blank day is not read as
+  a good one. It counts and describes; it does not diagnose.
 - **Installable phone app (PWA)** — with HTTPS, installs on Android/iOS with
   its own icon, standalone window, and a long-press "Log today" shortcut.
 
