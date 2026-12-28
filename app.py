@@ -63,7 +63,7 @@ BLEED_WHERE = ["mostly in the toilet", "gush on standing",
 ATTENTION = ["got lost in my work", "made something", "reached for someone",
              "laughed", "moved for the joy of it", "noticed something beautiful",
              "ideas coming fast", "wanted things"]
-BRIGHT = []   # how it felt: your own words (add them with "+ your own")
+BRIGHT = ["light", "steady", "curious", "open"]   # a few samples; add your own
 CHIP_GROUPS = {"mood": MOODS, "symptom": SYMPTOMS, "pain_where": PAIN_WHERE,
                "pain_kind": PAIN_KINDS, "painkiller": PAINKILLERS,
                "craving": CRAVINGS, "digestion": DIGESTION,
